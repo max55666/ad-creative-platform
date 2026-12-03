@@ -39,7 +39,18 @@ def main():
         # With no reviewed approval marker this performs no database operations.
         from test_case_cleanup import run_on_start
         run_on_start(data_dir)
-    except Exception:
+    except Exception as error:
+        # Report code locations only. Exception messages can contain private values.
+        while error is not None:
+            frame = error.__traceback__
+            while frame and frame.tb_next:
+                frame = frame.tb_next
+            if frame:
+                code = frame.tb_frame.f_code
+                print(f'Startup check: {Path(code.co_filename).name}:{frame.tb_lineno} '
+                      f'{code.co_name} ({type(error).__name__}, errno={getattr(error, "errno", None)})',
+                      file=sys.stderr, flush=True)
+            error = error.__context__
         raise SystemExit('Cloud setup or data import failed; existing data was preserved. Operator review required.') from None
     args = [sys.executable, '-m', 'gunicorn',
             '--bind', '0.0.0.0:' + str(port),
